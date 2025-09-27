@@ -13,20 +13,35 @@ const articleService = new ArticleService()
 // computeds
 const slug = computed(() => route.params.slug as string)
 
-// refs
-const article = ref<Article | null>(null)
-
-// hooks
-onMounted(async () => {
-
-  // fetch article by slug
-  article.value = await articleService.getArticleBySlug(slug.value)
-  
-  // Set dynamic meta tags when article is loaded
-  if (article.value) {
-    setArticleMeta(article.value)
+// Use asyncData for proper SSR and error handling
+const { data: article, pending, error } = await useLazyAsyncData(
+  `article-${slug.value}`,
+  async () => {
+    const articleData = await articleService.getArticleBySlug(slug.value)
+    
+    // If no article found, throw error that Nuxt can handle properly
+    if (!articleData) {
+      throw createError({
+        statusCode: 404,
+        statusMessage: 'Article Not Found'
+      })
+    }
+    
+    return articleData
+  },
+  {
+    // Key will change when slug changes, triggering refetch
+    watch: [slug]
   }
-})
+)
+
+// Watch for article data changes to set meta tags
+watch(article, (newArticle) => {
+  if (newArticle) {
+    setArticleMeta(newArticle)
+  }
+}, { immediate: true })
+
 
 // Set dynamic meta tags for the article
 const setArticleMeta = (articleData: Article) => {
@@ -343,7 +358,7 @@ const setArticleMeta = (articleData: Article) => {
     </div>
 
     <!-- Loading State -->
-    <div v-else class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <div v-else-if="pending" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <div class="animate-pulse">
         <!-- Categories skeleton -->
         <div class="flex gap-2 mb-6">
@@ -373,6 +388,18 @@ const setArticleMeta = (articleData: Article) => {
           <div class="h-4 bg-gray-200 rounded w-5/6"></div>
           <div class="h-4 bg-gray-200 rounded w-4/5"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Error State (This shouldn't normally show as Nuxt will handle 404 automatically) -->
+    <div v-else-if="error" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
+      <div class="mb-8">
+        <h1 class="text-6xl font-bold text-gray-300 mb-4">404</h1>
+        <h2 class="text-2xl font-semibold text-gray-700 mb-4">Article Not Found</h2>
+        <p class="text-gray-600 mb-8">The article you're looking for doesn't exist or has been removed.</p>
+        <NuxtLink to="/" class="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
+          ← Back to Home
+        </NuxtLink>
       </div>
     </div>
   </NuxtLayout>
