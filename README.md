@@ -94,6 +94,12 @@ Your Sanity project should have the following document types:
   body: "array", // Portable Text
   author: "reference", // Reference to author document
   categories: "array", // Array of category references
+  mainImage: {
+   asset: {
+     url: asset.asset->url
+   },
+  alt: "string"
+},
   estimatedReadingTime: "number",
 }
 ```
